@@ -1973,6 +1973,15 @@ export class ConfigVariables {
   MARKETPLACE_CATALOG_SYNC_CRON_ENABLED = true;
 
   @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.ADVANCED_SETTINGS,
+    description:
+      'Allow OAuth clients to register themselves on the public /oauth/register endpoint (RFC 7591). When disabled, registered clients and clients identified by a Client ID Metadata Document keep working.',
+    type: ConfigVariableType.BOOLEAN,
+  })
+  @IsOptional()
+  IS_OAUTH_DYNAMIC_CLIENT_REGISTRATION_ENABLED = true;
+
+  @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.RATE_LIMITING,
     description: 'Maximum number of records affected by mutations',
     type: ConfigVariableType.NUMBER,

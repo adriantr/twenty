@@ -6,6 +6,7 @@ import { ApiPath } from 'twenty-shared/types';
 import { OAUTH_PROTECTED_RESOURCE_PATHS } from 'src/engine/core-modules/application/application-oauth/constants/oauth-protected-resource-paths.constant';
 import { ALL_OAUTH_SCOPES } from 'src/engine/core-modules/application/application-oauth/constants/oauth-scopes';
 import { ApplicationRegistrationService } from 'src/engine/core-modules/application/application-registration/application-registration.service';
+import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
 import { getRequestBaseUrl } from 'src/utils/get-request-base-url.util';
@@ -15,6 +16,7 @@ import { TWENTY_CLI_APPLICATION_REGISTRATION } from 'src/engine/workspace-manage
 export class OAuthDiscoveryController {
   constructor(
     private readonly applicationRegistrationService: ApplicationRegistrationService,
+    private readonly twentyConfigService: TwentyConfigService,
   ) {}
 
   @Get('oauth-authorization-server')
@@ -31,7 +33,13 @@ export class OAuthDiscoveryController {
       issuer,
       authorization_endpoint: `${issuer}/${ApiPath.OAuth}/authorize`,
       token_endpoint: `${issuer}/${ApiPath.OAuth}/token`,
-      registration_endpoint: `${issuer}/${ApiPath.OAuth}/register`,
+      ...(this.twentyConfigService.get(
+        'IS_OAUTH_DYNAMIC_CLIENT_REGISTRATION_ENABLED',
+      )
+        ? {
+            registration_endpoint: `${issuer}/${ApiPath.OAuth}/register`,
+          }
+        : {}),
       revocation_endpoint: `${issuer}/${ApiPath.OAuth}/revoke`,
       introspection_endpoint: `${issuer}/${ApiPath.OAuth}/introspect`,
       scopes_supported: ALL_OAUTH_SCOPES,

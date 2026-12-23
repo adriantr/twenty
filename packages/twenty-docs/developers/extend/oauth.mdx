@@ -52,6 +52,8 @@ Content-Type: application/json
 Dynamic registration creates a public client: no `client_secret` is issued. The accepted `token_endpoint_auth_method` values are `none`, `client_secret_post` and `client_secret_basic`, and all of them are registered as `none`; any other method is rejected. Only the `authorization_code` and `refresh_token` grant types are accepted. These clients must use PKCE.
 </Warning>
 
+Self-hosted servers can turn this endpoint off with `IS_OAUTH_DYNAMIC_CLIENT_REGISTRATION_ENABLED=false`. It then answers `404` and is left out of the discovery document. Clients that are already registered, and clients that use a Client ID Metadata Document, keep working.
+
 ## Scopes
 
 | Scope | Access |

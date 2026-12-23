@@ -5,6 +5,7 @@ import gql from 'graphql-tag';
 import request from 'supertest';
 import { clearOAuthRateLimits } from 'test/integration/oauth/utils/clear-oauth-rate-limits.util';
 import { makeMetadataApiRequest } from 'test/integration/metadata/suites/utils/make-metadata-api-request.util';
+import { mockConfigVariables } from 'test/integration/utils/mock-config-variables.util';
 import { getAppProviderByClassName } from 'test/integration/utils/get-app-provider-by-class-name.util';
 import { assertIsDefinedOrThrow, base64UrlEncode } from 'twenty-shared/utils';
 import { type DataSource } from 'typeorm';
@@ -257,6 +258,7 @@ describe('OAuth (integration)', () => {
         .expect(200);
 
       expect(res.body.token_endpoint).toContain('/oauth/token');
+      expect(res.body.registration_endpoint).toContain('/oauth/register');
       expect(res.body.revocation_endpoint).toContain('/oauth/revoke');
       expect(res.body.introspection_endpoint).toContain('/oauth/introspect');
       expect(res.body.grant_types_supported).toEqual(
@@ -282,6 +284,60 @@ describe('OAuth (integration)', () => {
       expect(res.body.authorization_response_iss_parameter_supported).toBe(
         true,
       );
+    });
+  });
+
+  describe('Dynamic client registration switched off', () => {
+    beforeAll(() =>
+      mockConfigVariables({
+        IS_OAUTH_DYNAMIC_CLIENT_REGISTRATION_ENABLED: false,
+      }),
+    );
+
+    afterAll(() => jest.restoreAllMocks());
+
+    it('should refuse to register a client and store nothing', async () => {
+      const clientName = `Refused client ${crypto.randomUUID()}`;
+
+      await request(baseUrl)
+        .post('/oauth/register')
+        .send({
+          client_name: clientName,
+          redirect_uris: ['https://client.example.com/callback'],
+        })
+        .expect(404);
+
+      expect(
+        await ds.query(
+          `SELECT id FROM core."applicationRegistration" WHERE name = $1`,
+          [clientName],
+        ),
+      ).toEqual([]);
+    });
+
+    it('should stop advertising the registration endpoint', async () => {
+      const res = await request(baseUrl)
+        .get('/.well-known/oauth-authorization-server')
+        .expect(200);
+
+      expect(res.body).not.toHaveProperty('registration_endpoint');
+      expect(res.body.client_id_metadata_document_supported).toBe(true);
+    });
+
+    it('should still read back a client that is already registered', async () => {
+      const registration = await insertRegistration(ds, {
+        name: 'Registered before the switch',
+        clientSecretHash: null,
+        redirectUris: ['https://client.example.com/callback'],
+        scopes: ['api'],
+        sourceType: ApplicationRegistrationSourceType.OAUTH_ONLY,
+      });
+
+      createdEntityIds.registrations.push(registration.id);
+
+      await request(baseUrl)
+        .get(`/oauth/register/${registration.oAuthClientId}`)
+        .expect(200);
     });
   });
 
